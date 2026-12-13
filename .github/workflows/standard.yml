@@ -1,0 +1,45 @@
+# The shared review, security checks and weekly CI health, from adwate-ui/ci-standard pinned to a commit. ci.yml stays
+# this repository's own build, tests and deploy. The review runs the three reviewers on every pull request's head
+# through the owner's Claude subscription (secret CLAUDE_CODE_OAUTH_TOKEN); the branch rules require it.
+name: standard
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "47 3 * * 1" # Mondays, 9:17 am in India
+  workflow_dispatch:
+
+concurrency:
+  group: standard-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: adwate-ui/ci-standard/.github/workflows/review-gate.yml@4692184695703633e6a1de4c63b111db250b94c9
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+
+  security:
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    permissions:
+      contents: read
+      pull-requests: write
+      security-events: write
+    uses: adwate-ui/ci-standard/.github/workflows/security.yml@4692184695703633e6a1de4c63b111db250b94c9
+
+  health:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+    uses: adwate-ui/ci-standard/.github/workflows/ci-health.yml@4692184695703633e6a1de4c63b111db250b94c9
